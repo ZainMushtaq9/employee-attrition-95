@@ -1,0 +1,10 @@
+column,iqr_outliers,percent
+Age,0,0.0
+DailyRate,0,0.0
+DistanceFromHome,0,0.0
+HourlyRate,0,0.0
+MonthlyIncome,114,7.76
+MonthlyRate,0,0.0
+PercentSalaryHike,0,0.0
+TotalWorkingYears,63,4.29
+YearsAtCompany,104,7.07

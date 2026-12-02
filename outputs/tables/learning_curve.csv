@@ -1,0 +1,6 @@
+training_examples,train_accuracy_mean,train_accuracy_std,val_accuracy_mean,val_accuracy_std
+68,1.0,0.0,0.8086,0.0135
+222,0.994,0.0085,0.828,0.0071
+377,0.9655,0.0022,0.8299,0.0055
+531,0.9385,0.0058,0.8154,0.0162
+686,0.9257,0.0043,0.829,0.0139
