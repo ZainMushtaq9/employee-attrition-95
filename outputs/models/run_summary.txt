@@ -1,0 +1,26 @@
+rows = 1470
+train_n = 1029
+test_n = 441
+best_model = Gradient Boosting
+best_test_accuracy = 0.8639
+best_train_accuracy = 0.9038
+best_precision_macro = 0.7023
+best_recall_macro = 0.5908
+best_f1_macro = 0.6135
+best_roc_auc = 0.6853
+best_cv_accuracy_mean = 0.8309
+best_cv_accuracy_std = 0.0105
+majority_baseline = 0.8617
+attrition_rate = 0.1612
+model|Gradient Boosting|train=0.9038|test=0.8639|f1=0.6135|auc=0.6853
+model|Random Forest|train=1.0000|test=0.8594|f1=0.6164|auc=0.6874
+model|MLP|train=0.8484|test=0.8549|f1=0.5280|auc=0.7018
+model|AdaBoost|train=0.8523|test=0.8526|f1=0.5582|auc=0.6615
+model|KNN|train=0.8630|test=0.8458|f1=0.5526|auc=0.6237
+model|Bagging|train=0.9806|test=0.8322|f1=0.5675|auc=0.6872
+cv|MLP|mean=0.8465|std=0.0152
+cv|AdaBoost|mean=0.8377|std=0.0065
+cv|Random Forest|mean=0.8319|std=0.0124
+cv|KNN|mean=0.8319|std=0.0148
+cv|Gradient Boosting|mean=0.8309|std=0.0105
+cv|Bagging|mean=0.8241|std=0.0056
