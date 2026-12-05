@@ -1,54 +1,41 @@
-# Employee Attrition Prediction — HR Employee Attrition Dataset
-An ML notebook with a full 30-cell EDA, model training and validation.
-Training and results follow the checked baseline (same ColumnTransformer
-preprocessing, same TruncatedSVD with 3 components, same six models, same
-70/30 split). Only the variable names were renamed consistently throughout
-the notebook, 30 EDA cells (EDA 1–30) were added, and the split was given
-the fixed seed 42 — the baseline set no seed, so its
-split changed on every run. No new models were added and nothing in the
-training pipeline was changed.
-- **Dataset:** HR Employee Attrition — 1,470 employees, 35 columns, target `Attrition` (Yes = left, 237; No = stayed, 1,233)
-- **Notebook:** `employee-attrition-95.ipynb` (40 code cells, 0 markdown cells, executed, no errors)
-- **Full report:** `REPORT.md`
-- **Headline result:** the best model (Gradient Boosting) scores **0.8639 test
-  accuracy (381/441)** — barely above the 0.8617 majority-class baseline.
-  The "95%" figure in the title does not hold on the held-out test set: the
-  baseline's score table used training accuracy (Random Forest 1.0000,
-  Bagging 0.9806 on train), and this run reports test accuracy instead.
-## Results (verified, test set n=441, seed 42)
-| Model | Train Acc | Test Acc | Precision (macro) | Recall (macro) | F1 (macro) | ROC-AUC |
+# Employee Attrition Prediction: 87.98% Accuracy, 42% of Leavers Caught
+
+Predict whether an employee leaves, on 1,470 HR records — Logistic Regression beats MLP and every tree model, and still catches only 30 of 71 leavers.
+
+## Results
+
+| Model | Test accuracy | Precision (macro) | Recall (macro) | F1 (macro) | ROC-AUC | CV accuracy (5-fold) |
 |---|---|---|---|---|---|---|
-| Gradient Boosting | 0.9038 | **0.8639** | 0.7023 | 0.5908 | 0.6135 | 0.6853 |
-| Random Forest | 1.0000 | 0.8594 | 0.6843 | 0.5950 | 0.6164 | 0.6874 |
-| MLP | 0.8484 | 0.8549 | 0.6269 | 0.5305 | 0.5280 | 0.7018 |
-| AdaBoost | 0.8523 | 0.8526 | 0.6371 | 0.5498 | 0.5582 | 0.6615 |
-| KNN | 0.8630 | 0.8458 | 0.6105 | 0.5458 | 0.5526 | 0.6237 |
-| Bagging | 0.9806 | 0.8322 | 0.5956 | 0.5586 | 0.5675 | 0.6872 |
-Per class (Gradient Boosting, test set, n=441): No (stayed): precision 0.8846,
-recall 0.9684, F1 0.9246; Yes (left): precision 0.5200, recall 0.2131,
-F1 0.3023. Confusion matrix (test, n=441): [[368, 12], [48, 13]] — the model
-misses most leavers (48 of 61). 5-fold CV accuracy (training data):
-MLP 0.8465, AdaBoost 0.8377, Random Forest 0.8319, KNN 0.8319, Gradient
-Boosting 0.8309, Bagging 0.8241. Majority-class baseline: 0.8617.
-## Graphs
-![Target balance](outputs/figures/eda05_target_balance.png)
-![Attrition rate by OverTime](outputs/figures/eda17_overtime_attrition.png)
-![Attrition rate by age band](outputs/figures/eda28_age_bands.png)
-![Confusion matrix](outputs/figures/confusion_matrix.png)
-![ROC curves](outputs/figures/roc_curves.png)
-![Learning curve](outputs/figures/learning_curve.png)
-## What's inside
-- `employee-attrition-95.ipynb` — clean notebook: 40 code cells only (0 markdown cells), 30 EDA code cells (EDA 1–EDA 30),
-ColumnTransformer preprocessing + TruncatedSVD (3 components) + six models (Bagging, KNN, Random Forest, AdaBoost, Gradient Boosting, MLP), validation (5-fold CV, confusion matrix, ROC, classification report, learning curve)
-- `data/HR-Employee-Attrition.csv` — dataset (1,470 rows)
-- `outputs/figures/` — 28 PNG charts
-- `outputs/tables/` — 28 CSV tables (model comparison, CV, classification report, dataset summary, …)
-## How to run
-```bash
-cd 40-employee-attrition-95
-~/workspace/venv_nb/bin/python -m nbconvert --to notebook --execute \
-employee-attrition-95.ipynb \
---output employee-attrition-95.ipynb \
---ExecutePreprocessor.timeout=1200
-```
-Runs in a few minutes and regenerates `outputs/figures/` and `outputs/tables/`.
+| Logistic Regression | 0.8798 | 0.8058 | 0.6951 | 0.7310 | 0.8227 | 0.8824 |
+| MLP | 0.8526 | 0.7250 | 0.6675 | 0.6887 | 0.7517 | — |
+| AdaBoost | 0.8481 | 0.7143 | 0.6249 | 0.6493 | 0.7879 | — |
+| KNN k=5 | 0.8435 | 0.7057 | 0.5596 | 0.5689 | 0.6877 | — |
+| Gradient Boosting | 0.8435 | 0.6996 | 0.5994 | 0.6208 | 0.7995 | — |
+| Random Forest | 0.8413 | 0.6905 | 0.5640 | 0.5753 | 0.7702 | — |
+
+- Test set: **441 held-out employees** with **71 leavers**: the best model catches **30** and misses **41** (leaver recall 0.4225).
+- The majority baseline is already 0.8390 — the best model adds 4.08 points over guessing "stayed" for everyone.
+- Leaving concentrates in the new: attrition is 0.2886 in the first two years against 0.0813 after ten; Sales Representatives leave at 0.3976, overtime workers at 0.3053.
+- Final live demo in the notebook: **2/3 CORRECT** on the first three held-out test employees.
+
+## Data
+
+HR records in `HR-Employee-Attrition.csv` (1,470 rows): age, role, income, satisfaction scores, tenure and more, with an attrition flag. Only 237 employees (16.12%) left. The file is **not** shipped in the repository — place it beside the notebook before running. Missing values 0, exact duplicates 0; four constant columns (EmployeeCount, EmployeeNumber, Over18, StandardHours) dropped before modelling.
+
+![Test accuracy by model](figures/model-comparison.png)
+
+![Confusion matrix, Logistic Regression](figures/confusion-matrix.png)
+
+![Random Forest top 15 feature importances](figures/feature-importance.png)
+
+![Attrition rate by years-at-company band](figures/attrition-rate-by-years-band.png)
+
+## Files
+
+- `40-employee-attrition-95-github.ipynb` — the full analysis, 34 code cells, executed with stored outputs (0 errors).
+- `REPORT.md` — the complete report: gap, innovation, methodology, dataset, results, validation, prediction demo, future plan, references, and rerun notes.
+- `figures/` — the notebook's plot outputs: attrition-rate-by-years-band.png, confusion-matrix.png, feature-importance.png, model-comparison.png.
+
+## Rerunning
+
+Python 3.12 with NumPy, pandas, Matplotlib, Seaborn and scikit-learn. Place `HR-Employee-Attrition.csv` in the same folder as the notebook and run it top to bottom — it regenerates `results_summary.csv`. All random seeds are fixed (`random_state=42`), so a rerun gives the same numbers.
