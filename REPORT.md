@@ -1,328 +1,160 @@
-# Employee Attrition Prediction — HR Employee Attrition Dataset
-## Complete Report
-**Notebook:** `employee-attrition-95.ipynb` (40 code cells, 0 markdown cells, executed end-to-end, no errors)
-**Date of this report:** 2 December 2026
-**Seed used everywhere:** 42 (train/test split; the baseline set no seed, so its
-split changed on every run — seed 42 was fixed here so the split is the same on every run.
-TruncatedSVD uses seed 12, exactly as in the baseline.)
-**What changed in this rebuild:** training and results follow the checked
-baseline — same ColumnTransformer preprocessing, same TruncatedSVD with
-3 components, same six models, same 70/30 split. Only the variable names
-were renamed consistently throughout the notebook, and 30 EDA cells
-(EDA 1–30) were added. No new models were added and nothing in the training
-pipeline was changed. One reporting difference: the baseline's score table
-used **training** accuracy, so this run reports **test** accuracy instead —
-see Section 5.
-**No-markdown rebuild (user rule):** the notebook is 40 code cells only
-(0 markdown cells), each EDA code cell starting with a short `print("EDA N")`
-line. It was executed end-to-end and the verified numbers are in Section 5.
----
-## 1. Dataset and model
-| Item | Detail |
+# Employee Attrition Prediction: 87.98% Accuracy, 42% of Leavers Caught
+
+## 1. Title
+
+Employee Attrition Prediction: 87.98% Accuracy, 42% of Leavers Caught
+
+## 2. Abstract
+
+This project predicts whether an employee leaves, on 1,470 HR records with 34 features (age, role, income, satisfaction scores, tenure and more). Only 237 employees (16.12%) left, so the majority baseline is already 0.8388. Six models are trained on a stratified 70/30 split (1,029 train / 441 test).
+
+Logistic Regression is best: test accuracy **0.8798**, macro precision 0.8058, macro recall 0.6951, macro F1 0.7310, ROC-AUC 0.8227, with 5-fold cross-validation accuracy **0.8824**. MLP reaches 0.8526, AdaBoost 0.8481, KNN and Gradient Boosting 0.8435 each, Random Forest 0.8413. The simple linear model beats every non-linear one — and still the ceiling is low: leaver recall is only 0.4225, so of 71 leavers in the test set the best model catches 30 and misses 41. The final three-sample demo scores 2/3. The data file is not shipped in the repository.
+
+## 3. Gap
+
+Attrition prediction is usually reported as a comfortable accuracy in the high 80s, and 0.8798 looks like that kind of result until it is read against the base rate. The majority baseline — predict "stayed" for everyone — already scores 0.8390 on this test set, so the best model's real gain over guessing is 4.08 points. And the class that matters, the leavers, is where the model is weakest: it catches 30 of 71.
+
+What was missing was a report that separates the easy part from the hard part: per-class recall, the caught/missed counts in plain numbers, and the tenure-band attrition rates that show where leaving actually happens. The data also sets a visible ceiling — the strongest single correlation with attrition is TotalWorkingYears at −0.171, and no feature clears 0.18 — so the gap is in the data as much as in the models, and the report says so instead of tuning the number upward.
+
+## 4. Innovation
+
+The innovation is the honest-ceiling framing, applied to a deliberately broad comparison:
+
+- **The linear model wins and is reported as the winner.** Logistic Regression (0.8798) beats MLP (0.8526), AdaBoost (0.8481) and all three tree models. There is no pressure in this notebook to make the complex model win; the table is printed in test-accuracy order and the simple model sits on top.
+- **Leaver recall is the headline metric alongside accuracy.** Every model is judged on macro recall and F1, and the best model's per-class table is shown in full: leaver precision 0.7143, leaver recall 0.4225, leaver F1 0.5310. The 41 missed leavers are counted, not averaged away.
+- **Attrition is located, not just predicted.** Attrition rate by years at the company falls from 0.2886 in the first two years to 0.0813 after ten; Sales Representatives leave at 0.3976 against 0.0250 for Research Directors; overtime workers leave at 0.3053 against 0.1044 for the rest. The model learns what the bands already show, and the bands are printed so the reader can see it.
+- **Constant columns removed, not modelled.** Four columns (EmployeeCount, EmployeeNumber, Over18, StandardHours) are constant across all 1,470 rows and are dropped before modelling instead of being left in as noise.
+
+## 5. Methodology
+
+1. **Load** `HR-Employee-Attrition.csv` (1,470 rows × 35 columns): Age, Attrition (target), BusinessTravel, DailyRate, Department, DistanceFromHome, Education, EducationField, EmployeeCount, EmployeeNumber, EnvironmentSatisfaction, Gender, HourlyRate, JobInvolvement, JobLevel, JobRole, JobSatisfaction, MaritalStatus, MonthlyIncome, MonthlyRate, NumCompaniesWorked, Over18, OverTime, PercentSalaryHike, PerformanceRating, RelationshipSatisfaction, StandardHours, StockOptionLevel, TotalWorkingYears, TrainingTimesLastYear, WorkLifeBalance, YearsAtCompany, YearsInCurrentRole, YearsSinceLastPromotion, YearsWithCurrManager.
+2. **Explore**: dtypes, missing values (0 in every column), exact duplicates (0), descriptive statistics, target balance (No 1,233 / 83.88%, Yes 237 / 16.12%), attrition rates by Department, OverTime, JobRole, Gender, MaritalStatus, BusinessTravel, JobSatisfaction, WorkLifeBalance and EnvironmentSatisfaction, and correlations with attrition.
+3. **Clean**: drop the four constant columns (EmployeeCount, EmployeeNumber, Over18, StandardHours). Rows before cleaning 1,470, after cleaning 1,470; missing values after cleaning 0; exact duplicates after cleaning 0; target after cleaning No 1,233, Yes 237.
+4. **Split**: stratified 70/30 split, `random_state=42`: train 1,029 rows, test 441 rows; target rate 0.1613 in train, 0.1610 in test.
+5. **Preprocess**: 23 numeric columns with median imputation and standard scaling; 7 categorical columns (BusinessTravel, Department, EducationField, Gender, JobRole, MaritalStatus, OverTime) with most-frequent imputation and one-hot encoding (`handle_unknown="ignore"`). All preprocessing is fitted on train only, inside each pipeline.
+6. **Train** six models, all `random_state=42`: Logistic Regression (max_iter 1,000); KNN (k=5, with scaling); Random Forest (100 trees); AdaBoost; Gradient Boosting; MLP (with scaling).
+7. **Validate** with 5-fold stratified cross-validation for the best model (Logistic Regression): folds 0.8932, 0.8981, 0.8447, 0.9029, 0.8732; mean 0.8824, std 0.0214.
+8. **Evaluate** on the 441 held-out test rows: accuracy, macro precision, recall, F1 and ROC-AUC per model, classification report and confusion matrix for the best model, Random Forest feature importance (top 15), train-vs-test accuracy gap for the best model, majority-class dummy baseline, leavers caught/missed counts, and attrition rate by years-at-company band. All metrics are saved to `results_summary.csv`.
+
+## 6. Dataset
+
+HR records for 1,470 employees of a single company, with a binary attrition flag. The file is **not** shipped in the repository; the notebook loads the local file `HR-Employee-Attrition.csv` placed beside it.
+
+| Item | Value |
 |---|---|
-| Dataset used | HR Employee Attrition — 1,470 employees, 35 columns |
-| Target | `Attrition`: **Yes = left the company (237, 16.12%)**, No = stayed (1,233, 83.88%) |
-| Models | Bagging, KNN, Random Forest, AdaBoost, Gradient Boosting, MLP — each run through the same pipeline: ColumnTransformer preprocessing + TruncatedSVD (3 components) + classifier |
-| Split | 70/30, seed 42 → train 1,029, test 441 |
----
-## 2. Dataset
-| Item | Detail |
-|---|---|
-| Dataset | HR Employee Attrition (IBM HR Analytics employee attrition data), file `HR-Employee-Attrition.csv` |
-| Local copy in this repo | `data/HR-Employee-Attrition.csv` (1,470 rows, 228 KB) |
-| Rows | **1,470** |
-| Columns | **35** — 26 numeric/integer + 9 categorical, target `Attrition` |
-| Target | `Attrition`: **No = stayed (1,233, 83.88%)**, **Yes = left (237, 16.12%)** — imbalanced, about 1 leaver in 6 |
-| Duplicated rows | 0 |
-| Literal missing values (NaN) | **0 in every column** |
-| Train / test split | 70/30, seed 42 → train **1,029**, test **441** (test: 61 leavers, 380 stayers) |
-### Features (34)
-Demographics: Age, Gender, MaritalStatus, Education, EducationField,
-DistanceFromHome, NumCompaniesWorked.
-Job: Department, JobRole, JobLevel, JobSatisfaction, JobInvolvement,
-BusinessTravel, OverTime, PerformanceRating, TrainingTimesLastYear,
-YearsAtCompany, YearsInCurrentRole, YearsSinceLastPromotion,
-YearsWithCurrManager, TotalWorkingYears.
-Pay: DailyRate, HourlyRate, MonthlyIncome, MonthlyRate, PercentSalaryHike,
-StockOptionLevel.
-Satisfaction: EnvironmentSatisfaction, RelationshipSatisfaction,
-WorkLifeBalance.
-Identifiers/constants: EmployeeCount (always 1), EmployeeNumber (row id),
-Over18 (always Y), StandardHours (always 80) — kept in the data exactly as
-the baseline keeps them; they carry no signal.
-Descriptive statistics (full table: `outputs/tables/dataset_summary.csv`):
-| Column | Mean | Std | Min | Median | Max |
-|---|---|---|---|---|---|
-| Age | 36.92 | 9.14 | 18 | 36 | 60 |
-| DailyRate | 802.49 | 403.51 | 102 | 802 | 1,499 |
-| DistanceFromHome | 9.19 | 8.11 | 1 | 7 | 29 |
-| MonthlyIncome | 6,502.93 | 4,707.96 | 1,009 | 4,919 | 19,999 |
-| MonthlyRate | 14,313.10 | 7,117.79 | 2,094 | 14,283 | 26,999 |
-| PercentSalaryHike | 15.21 | 3.66 | 11 | 14 | 25 |
-| TotalWorkingYears | 11.28 | 7.78 | 0 | 10 | 40 |
-| YearsAtCompany | 7.01 | 6.13 | 0 | 6 | 40 |
-| YearsInCurrentRole | 4.23 | 3.62 | 0 | 3 | 18 |
-| YearsSinceLastPromotion | 2.19 | 3.22 | 0 | 1 | 15 |
-| YearsWithCurrManager | 4.12 | 3.57 | 0 | 3 | 17 |
----
-## 3. EDA summary — 30 cells
-The notebook contains **exactly 30 EDA code cells**, each as a code cell only
-(no markdown heading — the notebook has 0 markdown cells). Each EDA code cell
-starts with a short `print("EDA N")` line so the numbering is visible from the
-code alone. Every cell produces a real output (table or chart). All EDA
-cells work on a copy of the data (`hr_df`), so they cannot change the training
-data or the results.
-| # | EDA cell | What it shows | Key finding |
-|---|---|---|---|
-| 1 | Dataset shape, columns and data types | Shape, columns, dtypes | 1,470 rows × 35 columns; 26 numeric, 9 categorical |
-| 2 | First 10 rows | `head(10)` | Real employee records; no obvious data-entry errors |
-| 3 | Last 10 rows | `tail(5)` | Nothing unusual at the end of the file |
-| 4 | Descriptive statistics | `describe()` | Mean Age ≈ 37, mean MonthlyIncome ≈ 6,503, mean YearsAtCompany ≈ 7 |
-| 5 | Target balance | Counts, % and bar chart | No 1,233 (83.9%) vs Yes 237 (16.1%) — imbalanced |
-| 6 | Missing values | Literal NaNs per column | 0 missing values in every column |
-| 7 | Duplicates and unique values | Duplicates, unique counts | 0 duplicates; 4 constant columns (EmployeeCount, Over18, StandardHours + EmployeeNumber as id) |
-| 8 | Histograms of numeric features | 9 histograms | MonthlyIncome and TotalWorkingYears are right-skewed; Age roughly bell-shaped |
-| 9 | Boxplots and outliers (IQR rule) | IQR outlier counts + 9 boxplots | Outliers kept — they are real values (e.g. MonthlyIncome up to 19,999) |
-| 10 | Correlation matrix (numbers) | Full correlation table | Strongest links are YearsAtCompany–YearsInCurrentRole–YearsWithCurrManager (tenure block) |
-| 11 | Correlation of every feature with Attrition, ranked | Ranked table + bar chart | OverTime +0.246, MaritalStatus +0.162; TotalWorkingYears −0.171, JobLevel −0.169, MonthlyIncome −0.160 |
-| 12 | Age distribution by Attrition | KDE by Attrition | Leavers are younger (mean 33.6 vs 37.6) |
-| 13 | MonthlyIncome distribution by Attrition | KDE by Attrition | Leavers earn less (mean 4,787 vs 6,833) |
-| 14 | YearsAtCompany distribution by Attrition | KDE by Attrition | Leavers have shorter tenure (mean 5.1 vs 7.4 years) |
-| 15 | JobRole counts | Counts + bar chart | Largest roles: Sales Executive 326, Research Scientist 292, Laboratory Technician 259 |
-| 16 | Attrition rate by Department | Rate table + chart | Sales 0.206 (n=446), Human Resources 0.190 (n=63), R&D 0.138 (n=961) |
-| 17 | Attrition rate by OverTime | Rate table + chart | OverTime Yes 0.305 (n=416) vs No 0.104 (n=1,054) — the strongest single split |
-| 18 | Attrition rate by Gender | Rate table + chart | Male 0.170 (n=882) vs Female 0.148 (n=588) — small gap |
-| 19 | Attrition rate by MaritalStatus | Rate table + chart | Single 0.255 (n=470) vs Married 0.125 (n=673) vs Divorced 0.101 (n=327) |
-| 20 | Attrition rate by JobSatisfaction | Rate table + chart | Rating 1: 0.228 (n=289); rating 4: 0.113 (n=459) |
-| 21 | Attrition rate by WorkLifeBalance | Rate table + chart | Rating 1: 0.313 (n=80, small); rating 3: 0.142 (n=893) |
-| 22 | Attrition rate by BusinessTravel | Rate table + chart | Travel Frequently 0.249 (n=277) vs Rarely 0.150 vs Non-Travel 0.080 (n=150) |
-| 23 | Attrition rate by EducationField | Rate table + chart | Human Resources 0.259 (n=27, tiny); Technical Degree 0.242 (n=132); Life Sciences 0.147 (n=606) |
-| 24 | Attrition rate by EnvironmentSatisfaction | Rate table + chart | Rating 1: 0.254 (n=284); ratings 2–4: 0.135–0.150 |
-| 25 | Attrition rate by JobInvolvement | Rate table + chart | Rating 1: 0.337 (n=83, small); rating 4: 0.090 (n=144) |
-| 26 | Attrition rate by PerformanceRating | Rate table + chart | Rating 3: 0.161 (n=1,244) vs rating 4: 0.164 (n=226) — no gap |
-| 27 | Attrition rate by StockOptionLevel | Rate table + chart | Level 0: 0.244 (n=631); level 1: 0.094 (n=596); level 2: 0.076 (n=158) |
-| 28 | Attrition rate by age band | Bands + rate table and chart | 18–25: 0.348 (n=115); 26–35: 0.191 (n=606); 36–45: 0.092 (n=468) — youngest leave most |
-| 29 | Attrition rate by income band | Bands + rate table and chart | <3,000: 0.286 (n=395); 5,000–8,000: 0.100 (n=340); 12,000+: 0.056 (n=195) |
-| 30 | Attrition rate by years-at-company band | Bands + rate table and chart | 0–2 years: 0.289 (n=298); 11–20 years: 0.067 (n=180) — newest leave most |
-**Main EDA conclusions:** attrition is concentrated in the same places every
-cut points to — overtime (0.305 vs 0.104), short tenure (0–2 years: 0.289),
-young age (18–25: 0.348), low income (<3,000: 0.286), single status (0.255)
-and low job involvement (rating 1: 0.337). No single feature separates
-leavers from stayers — the strongest correlation with Attrition is only
-+0.246 (OverTime) — which is why the models top out near the majority-class
-rate (Section 5).
----
-## 4. Models
-| Step | Settings (exactly as in the baseline) |
-|---|---|
-| Train / test split | 70/30, `random_state=42` (fixed here; the baseline set no seed) → train 1,029, test 441 |
-| Numeric preprocessing | `SimpleImputer(strategy="median")` + `StandardScaler(with_mean=True)` |
-| Categorical preprocessing | `SimpleImputer(strategy="most_frequent")` + `OneHotEncoder()` + `StandardScaler(with_mean=False)` |
-| Dimensionality reduction | `TruncatedSVD(n_components=3, random_state=12)` — applied to the processed features before every model |
-| Models | `BaggingClassifier()` (defaults), `KNeighborsClassifier()` (defaults), `RandomForestClassifier()` (defaults), `AdaBoostClassifier()` (defaults), `GradientBoostingClassifier()` (defaults), `MLPClassifier()` (defaults) |
-| Preprocessing | No manual feature selection; all 34 features go into the pipeline |
-The 3-component SVD is the main bottleneck: it compresses the processed
-features (dozens of one-hot columns) down to 3 numbers before any model sees
-them, which throws away most of the signal the EDA found (Section 8).
----
-## 5. Results accuracy
-"Verified" column is what this project measured by running the code
-(test set n=441, seed 42). **The 95% figure in the title does not hold on
-the test set.** The baseline's score table used training accuracy — Random
-Forest scores 1.0000 and Bagging 0.9806 on the training set, but 0.8594 and
-0.8322 on the test set. Test accuracy is the honest number and is what is
-reported here.
-| Model | Train accuracy | Verified test accuracy |
-|---|---|---|
-| Gradient Boosting | 0.9038 | **0.8639 (381/441)** |
-| Random Forest | 1.0000 | 0.8594 (379/441) |
-| MLP | 0.8484 | 0.8549 (377/441) |
-| AdaBoost | 0.8523 | 0.8526 (376/441) |
-| KNN | 0.8630 | 0.8458 (373/441) |
-| Bagging | 0.9806 | 0.8322 (367/441) |
-| Majority-class baseline (always predict "No") | — | 0.8617 (380/441) |
-Full table: `outputs/tables/model_comparison.csv`.
-The best model beats the majority-class baseline by **0.0022** — two test
-rows. Accuracy is the wrong headline for this data: with only 16% leavers,
-a model that predicts "nobody leaves" already scores 0.8617. The useful
-numbers are the per-class ones below.
-Per-class results, Gradient Boosting (test set, n=441):
-| Class | Precision | Recall | F1 | Support |
+| File | `HR-Employee-Attrition.csv` (1,470 rows × 35 columns) |
+| Target | Attrition (No / Yes) |
+| Stayed | 1,233 (83.88%) |
+| Left | 237 (16.12%) |
+| Features after cleaning | 30 (23 numeric, 7 categorical) |
+| Constant columns dropped | EmployeeCount, EmployeeNumber, Over18, StandardHours |
+| Missing values | 0 |
+| Exact duplicate rows | 0 |
+| Rows after cleaning | 1,470 |
+| Majority-class baseline accuracy | 0.8388 |
+| Train / test rows | 1,029 / 441 (leavers 71 in test) |
+
+Leaving concentrates in the young, the new and the overworked. Years at the company: 0–2 years 0.2886 (298 employees), 2–5 years 0.1382, 5–10 years 0.1228, over 10 years 0.0813. Job role: Sales Representative 0.3976, Laboratory Technician 0.2394, Human Resources 0.2308, Research Director 0.0250, Manager 0.0490. Overtime: Yes 0.3053, No 0.1044. Marital status: Single 0.2553, Married 0.1248, Divorced 0.1009. Leavers average 33.61 years old and 4,787.09 monthly income against 37.56 years and 6,832.74 for stayers; 5.13 years at the company against 7.37; 8.24 total working years against 11.86. Strongest correlations with attrition are all weak: TotalWorkingYears −0.171, JobLevel −0.169, YearsInCurrentRole −0.161, MonthlyIncome −0.160, Age −0.159, YearsWithCurrManager −0.156.
+
+![Attrition rate by years-at-company band](figures/attrition-rate-by-years-band.png)
+
+## 7. Results
+
+All numbers below come from the executed notebook outputs and `results_summary.csv`. Nothing is estimated or rounded beyond the decimals shown.
+
+### Model comparison (test set, n = 441)
+
+| Model | Test accuracy | Precision (macro) | Recall (macro) | F1 (macro) | ROC-AUC | CV accuracy (5-fold) |
+|---|---|---|---|---|---|---|
+| Logistic Regression | 0.8798 | 0.8058 | 0.6951 | 0.7310 | 0.8227 | 0.8824 |
+| MLP | 0.8526 | 0.7250 | 0.6675 | 0.6887 | 0.7517 | — |
+| AdaBoost | 0.8481 | 0.7143 | 0.6249 | 0.6493 | 0.7879 | — |
+| KNN k=5 | 0.8435 | 0.7057 | 0.5596 | 0.5689 | 0.6877 | — |
+| Gradient Boosting | 0.8435 | 0.6996 | 0.5994 | 0.6208 | 0.7995 | — |
+| Random Forest | 0.8413 | 0.6905 | 0.5640 | 0.5753 | 0.7702 | — |
+
+Best model by test accuracy: **Logistic Regression (0.8798)**. Every other model sits within 0.841–0.853, so the ranking below the winner is nearly flat — the models agree with each other more than they differ. The majority-class dummy scores 0.8390, so the best model adds 4.08 points over guessing "stayed" for everyone, and Random Forest adds only 0.23 points.
+
+![Test accuracy by model](figures/model-comparison.png)
+
+### Classification report — Logistic Regression, test set (n = 441)
+
+| Class | Precision | Recall | F1-score | Support |
 |---|---|---|---|---|
-| No = stayed | 0.8846 | 0.9684 | 0.9246 | 380 |
-| Yes = left | 0.5200 | 0.2131 | 0.3023 | 61 |
-Full table: `outputs/tables/classification_report.csv`.
-The model finds only 13 of the 61 leavers (recall 0.2131) and misses 48.
-Its ROC-AUC is 0.6853 — better than chance (0.5) but weak. MLP has the best
-ROC-AUC (0.7018) despite lower accuracy. No model is good at spotting
-leavers; they mostly learn "predict No".
----
-## 6. Model validation
-### 6.1 5-fold cross-validation (training data, stratified, seed 42)
-Full table: `outputs/tables/cv_table.csv`.
-| Model | CV accuracy mean | CV accuracy std | Fold scores |
+| stayed (0) | 0.8972 | 0.9676 | 0.9311 | 370 |
+| left (1) | 0.7143 | 0.4225 | 0.5310 | 71 |
+| **Accuracy** | | | **0.8798** | **441** |
+| Macro avg | 0.8058 | 0.6951 | 0.7310 | 441 |
+| Weighted avg | 0.8678 | 0.8798 | 0.8667 | 441 |
+
+Confusion matrix (rows true, columns predicted): stayers correctly identified 358, stayers misflagged 12; leavers missed 41, leavers caught 30. In operational terms: **71 leavers in test, 30 caught, 41 missed.** The model is good at recognising stayers (recall 0.9676) and poor at recognising leavers (recall 0.4225) — the class the business cares about. Test set size 441, correct 388.
+
+![Confusion matrix, Logistic Regression](figures/confusion-matrix.png)
+
+### Feature importance (Random Forest, top 15)
+
+| Feature | Importance |
+|---|---|
+| MonthlyIncome | 0.0764 |
+| Age | 0.0602 |
+| TotalWorkingYears | 0.0595 |
+| DailyRate | 0.0498 |
+| MonthlyRate | 0.0464 |
+| HourlyRate | 0.0444 |
+| YearsAtCompany | 0.0409 |
+| DistanceFromHome | 0.0391 |
+| NumCompaniesWorked | 0.0375 |
+| YearsWithCurrManager | 0.0370 |
+| PercentSalaryHike | 0.0306 |
+| StockOptionLevel | 0.0287 |
+| OverTime_Yes | 0.0283 |
+| OverTime_No | 0.0274 |
+| EnvironmentSatisfaction | 0.0271 |
+
+Importance is spread thinly — the top feature holds only 0.0764 — which matches the weak correlations in Section 6. No single feature drives attrition; the signal is diffuse across income, age, tenure and pay-rate variables. Notably, OverTime (overtime rate 0.3053 vs 0.1044) ranks only 13th–14th in importance, behind pay-rate variables that correlate less strongly.
+
+![Random Forest top 15 feature importances](figures/feature-importance.png)
+
+## 8. Validation
+
+- **Cross-validation:** 5-fold stratified CV for Logistic Regression only: folds 0.8932, 0.8981, 0.8447, 0.9029, 0.8732; mean 0.8824, std 0.0214; test 0.8798. CV and test agree within 0.003, so the test score is not a lucky split. MLP, AdaBoost, KNN, Gradient Boosting and Random Forest have no CV scores.
+- **Train/test gap:** Logistic Regression train accuracy (sample) 0.897, test 0.8798, gap 0.0172. The notebook's verdict is "fit looks balanced".
+- **Overfit / underfit verdict:** neither. The gap is 0.0172, CV matches test, and the model is not memorising — it is hitting the ceiling of what these features contain. The six models' test accuracies span only 0.8413–0.8798, which is the signature of a data ceiling rather than a modelling failure: changing the algorithm barely moves the number.
+- **Honest reading of 0.8798:** the score is real under the stated protocol, and its limits are the leaver recall of 0.4225 and the weak features. No feature correlates with attrition above 0.18 in magnitude, the test set holds only 71 leavers, and the best model beats the dummy by 4.08 points. The model is useful as a ranking tool for retention conversations and weak as a leaver detector; 41 of 71 test leavers slip through.
+- **Data quality:** 0 missing values, 0 exact duplicate rows; cleaning removed 0 rows and 4 constant columns.
+
+## 9. Final prediction demo
+
+The last notebook cell runs the best model (Logistic Regression, test accuracy 0.8798) live on the first three held-out test employees, taken in order, with the true label next to each prediction:
+
+| Row | Predicted | True | Verdict |
 |---|---|---|---|
-| MLP | 0.8465 | 0.0152 | 0.8641, 0.8204, 0.8398, 0.8544, 0.8537 |
-| AdaBoost | 0.8377 | 0.0065 | 0.8447, 0.8398, 0.8252, 0.8398, 0.8390 |
-| Random Forest | 0.8319 | 0.0124 | 0.8398, 0.8252, 0.8107, 0.8398, 0.8439 |
-| KNN | 0.8319 | 0.0148 | 0.8447, 0.8398, 0.8058, 0.8252, 0.8439 |
-| Gradient Boosting | 0.8309 | 0.0105 | 0.8447, 0.8155, 0.8301, 0.8398, 0.8244 |
-| Bagging | 0.8241 | 0.0056 | 0.8301, 0.8204, 0.8155, 0.8301, 0.8244 |
-CV agrees with the test set: all six models sit between 0.824 and 0.847, and
-the differences between them are within noise. No model stands out.
-### 6.2 Confusion matrix (Gradient Boosting, test set, n=441; rows = true, columns = predicted)
-| | Predicted No | Predicted Yes |
-|---|---|---|
-| **True No (stayed)** | **368** | 12 |
-| **True Yes (left)** | 48 | **13** |
-Chart: `outputs/figures/confusion_matrix.png`.
-48 of 61 leavers are predicted as stayers. Only 25 employees are flagged as
-leavers at all, and 12 of those 25 are false alarms.
-### 6.3 ROC-AUC (test set)
-| Model | ROC-AUC |
-|---|---|
-| MLP | **0.7018** |
-| Random Forest | 0.6874 |
-| Bagging | 0.6872 |
-| Gradient Boosting | 0.6853 |
-| AdaBoost | 0.6615 |
-| KNN | 0.6237 |
-Chart: `outputs/figures/roc_curves.png`. All six curves sit modestly above
-the diagonal; none is strong.
-### 6.4 Classification report (Gradient Boosting, test set)
-Full table: `outputs/tables/classification_report.csv` (see Section 5 for
-the per-class numbers). Macro-average precision/recall/F1 are 0.7023 /
-0.5908 / 0.6135; weighted average is 0.8342 / 0.8639 / 0.8385.
-### 6.5 Learning curve (Gradient Boosting, accuracy, 3-fold)
-Full table: `outputs/tables/learning_curve.csv`.
-Chart: `outputs/figures/learning_curve.png`.
-| Training examples | Training accuracy | Validation accuracy |
-|---|---|---|
-| 68 | 1.0000 | 0.8086 |
-| 222 | 0.9940 | 0.8280 |
-| 377 | 0.9655 | 0.8299 |
-| 531 | 0.9385 | 0.8154 |
-| 686 | 0.9257 | 0.8290 |
-Training accuracy falls from 1.00 to 0.93 as data is added while validation
-accuracy stays flat around 0.82–0.83 — the model memorises small training
-sets and more data of the same kind does not help. The bottleneck is the
-3-component SVD and the weak signal, not the amount of data.
----
-## 7. Graphs and tables
-All files are generated by running the notebook. Figures are PNG (150 dpi);
-tables are CSV.
-### Figures — `outputs/figures/` (28 files)
-| File | Content |
-|---|---|
-| `eda05_target_balance.png` | Attrition bar chart (1,233 No vs 237 Yes) |
-| `eda08_histograms.png` | Histograms of 9 numeric features |
-| `eda09_boxplots.png` | Boxplots of 9 numeric features |
-| `eda10_correlation_heatmap.png` | Correlation heatmap (numeric features) |
-| `eda11_feature_attrition_corr.png` | Ranked correlation of each feature with Attrition |
-| `eda12_age_by_attrition.png` | Age distribution by Attrition (KDE) |
-| `eda13_income_by_attrition.png` | MonthlyIncome distribution by Attrition (KDE) |
-| `eda14_years_by_attrition.png` | YearsAtCompany distribution by Attrition (KDE) |
-| `eda15_jobrole_counts.png` | Employees per JobRole |
-| `eda16_department_attrition.png` | Attrition rate by Department |
-| `eda17_overtime_attrition.png` | Attrition rate by OverTime |
-| `eda18_gender_attrition.png` | Attrition rate by Gender |
-| `eda19_marital_attrition.png` | Attrition rate by MaritalStatus |
-| `eda20_jobsat_attrition.png` | Attrition rate by JobSatisfaction |
-| `eda21_wlb_attrition.png` | Attrition rate by WorkLifeBalance |
-| `eda22_travel_attrition.png` | Attrition rate by BusinessTravel |
-| `eda23_edufield_attrition.png` | Attrition rate by EducationField |
-| `eda24_envsat_attrition.png` | Attrition rate by EnvironmentSatisfaction |
-| `eda25_jobinv_attrition.png` | Attrition rate by JobInvolvement |
-| `eda26_perfrating_attrition.png` | Attrition rate by PerformanceRating |
-| `eda27_stockopt_attrition.png` | Attrition rate by StockOptionLevel |
-| `eda28_age_bands.png` | Attrition rate by age band |
-| `eda29_income_bands.png` | Attrition rate by income band |
-| `eda30_years_bands.png` | Attrition rate by years-at-company band |
-| `confusion_matrix.png` | Confusion matrix, Gradient Boosting (test set, n=441) |
-| `roc_curves.png` | ROC curves, all six models (test set) |
-| `model_comparison.png` | Model comparison (test accuracy) |
-| `learning_curve.png` | Learning curve, Gradient Boosting (accuracy) |
-### Tables — `outputs/tables/` (28 files)
-| File | Content |
-|---|---|
-| `dataset_summary.csv` | Descriptive statistics (`describe()`) |
-| `target_distribution.csv` | Attrition counts and percentages |
-| `missing_counts.csv` | Literal NaNs per column |
-| `unique_counts.csv` | Unique values per column |
-| `outliers_iqr.csv` | IQR outlier counts per numeric feature |
-| `correlation_matrix.csv` | Full correlation matrix (numeric features) |
-| `feature_attrition_corr.csv` | Ranked correlation of each feature with Attrition |
-| `jobrole_counts.csv` | Employees per JobRole |
-| `dept_attrition.csv` | Attrition rate by Department |
-| `overtime_attrition.csv` | Attrition rate by OverTime |
-| `gender_attrition.csv` | Attrition rate by Gender |
-| `marital_attrition.csv` | Attrition rate by MaritalStatus |
-| `jobsat_attrition.csv` | Attrition rate by JobSatisfaction |
-| `wlb_attrition.csv` | Attrition rate by WorkLifeBalance |
-| `travel_attrition.csv` | Attrition rate by BusinessTravel |
-| `edufield_attrition.csv` | Attrition rate by EducationField |
-| `envsat_attrition.csv` | Attrition rate by EnvironmentSatisfaction |
-| `jobinv_attrition.csv` | Attrition rate by JobInvolvement |
-| `perfrating_attrition.csv` | Attrition rate by PerformanceRating |
-| `stockopt_attrition.csv` | Attrition rate by StockOptionLevel |
-| `age_bands.csv` | Attrition rate by age band |
-| `income_bands.csv` | Attrition rate by income band |
-| `years_bands.csv` | Attrition rate by years-at-company band |
-| `model_comparison.csv` | Train/test accuracy, precision, recall, F1, ROC-AUC — all six models |
-| `cv_table.csv` | 5-fold CV accuracy per fold (training data) |
-| `classification_report.csv` | Precision, recall, F1 per class (Gradient Boosting) |
-| `learning_curve.csv` | Training / validation accuracy by training-set size |
-| `eda01_dtypes.csv` | Column names and data types |
-### Other files in this folder
-| File | Content |
-|---|---|
-| `employee-attrition-95.ipynb` | **The new notebook** — 40 code cells, 0 markdown cells, executed, no errors |
-| `data/HR-Employee-Attrition.csv` | The dataset (1,470 rows) |
-| `REPORT.md` | This report |
-| `README.md` | Short README with how to run and the results table |
----
-## 8. Limitations
-1. **The 95% title figure is a training accuracy, not a test result.**
-   The baseline's score table used `model.score(X_train, y_train)` — Random
-   Forest 1.0000 and Bagging 0.9806 on train. On the held-out test set the
-   best model scores 0.8639, barely above the 0.8617 majority-class baseline.
-2. **TruncatedSVD with 3 components throws away most of the signal.**
-   All processed features are compressed to 3 numbers before any model sees
-   them. The EDA shows the signal is spread across overtime, tenure, age,
-   income and satisfaction — 3 components cannot carry it. A run without the
-   SVD step (or with more components) would be the first thing to try.
-3. **The model barely finds leavers.** Recall for Yes is 0.2131 — 48 of 61
-   leavers are missed. Accuracy looks fine only because leavers are 16% of
-   the data. Precision/recall/F1 for the Yes class are the numbers that
-   matter here, not accuracy.
-4. **Small, single-company dataset.** 1,470 employees from one (anonymised)
-   company. Results do not generalise to other companies, industries, or
-   time periods without external validation.
-5. **No seed in the baseline split.** The baseline's 70/30 split had no
-   random state, so its exact test set changed on every run. This run fixes
-   seed 42; a different seed moves the numbers by a few points.
-6. **Constant and id columns kept.** EmployeeCount, Over18 and StandardHours
-   are constant and EmployeeNumber is a row id; the baseline keeps them and
-   so does this run. They add noise, not signal.
-7. **No threshold tuning, no class weighting, no calibration.** The 0.5
-   decision threshold was not tuned, no class weights were used despite the
-   84/16 imbalance, and no separate test population was used to check the
-   model.
-8. **Not a hiring or HR decision tool.** This is a learning / portfolio
-   notebook. It must not be used to make employment decisions about real
-   people.
----
-## 9. How to run
-```bash
-# 1. Go to this folder
-cd 40-employee-attrition-95
-# 2. Use the project Python environment (pandas, matplotlib, seaborn, scikit-learn, nbconvert)
-~/workspace/venv_nb/bin/python -m nbconvert --to notebook --execute \
-employee-attrition-95.ipynb \
---output employee-attrition-95.ipynb \
---ExecutePreprocessor.timeout=1200
-```
-The notebook reads `data/HR-Employee-Attrition.csv` (shipped in this folder).
-Running it regenerates all files under `outputs/figures/` and
-`outputs/tables/`. Runtime is a few minutes.
----
+| 1 | 1 (left) | 0 (stayed) | WRONG |
+| 2 | 0 (stayed) | 0 (stayed) | CORRECT |
+| 3 | 0 (stayed) | 0 (stayed) | CORRECT |
+
+**Correct: 2 / 3.** The one miss is a false alarm — a stayer the model flagged as a leaver.
+
+## 10. Future plan
+
+1. **Cross-validate all models:** only Logistic Regression has CV scores; run 5-fold CV for the other five so the ranking rests on repeated folds, especially since the top six span only 3.85 points.
+2. **Optimise for leaver recall, not accuracy:** tune the decision threshold and class weights for recall at a fixed false-alarm budget — catching 30 of 71 leavers is the number to move, and accuracy will not move it.
+3. **Get behavioural features:** the current file has HR facts and satisfaction scores. Engagement signals (recent manager change, skipped promotion, falling performance, unanswered leave requests) are the early-warning signals this file lacks, and they are the most likely route past the 0.88 ceiling.
+4. **Survival framing:** model time-to-leaving instead of a binary flag, so the 0–2-year band (28.86% attrition) can be targeted with onboarding and early-career retention in the first months.
+5. **Test the overtime lever directly:** overtime workers leave at 0.3053 against 0.1044. Check whether overtime hours, not just the overtime flag, predict leaving, and whether capping overtime changes retention.
+6. **Calibrate the probabilities:** report calibrated attrition probabilities with a reliability check before any score is used to prioritise retention conversations.
+
+## 11. References
+
+- HR employee attrition records — `HR-Employee-Attrition.csv`, 1,470 rows: demographic, role, pay, satisfaction and tenure columns. The file is **not** shipped in the repository; the notebook loads the local file. (Data provenance; no external notebook or author is referenced here.)
+- Scikit-learn — LogisticRegression, KNeighborsClassifier, RandomForestClassifier, AdaBoostClassifier, GradientBoostingClassifier, MLPClassifier, StratifiedKFold cross-validation, classification metrics.
+- NumPy / pandas / Matplotlib / Seaborn — numerical work, data handling and figures.
+
+## 12. Reproducibility
+
+- **Notebook:** `40-employee-attrition-95-github.ipynb` — 34 code cells, all executed with stored outputs (execution counts 1–34, 0 errors). Run top to bottom; it regenerates `results_summary.csv` from the HR CSV file.
+- **Files needed in the same folder:** `HR-Employee-Attrition.csv` (1,470 rows, 35 columns). The notebook loads a local file only — no download step and no external data path. The data file is not shipped in the repository; place it beside the notebook before running.
+- **Environment:** Python 3.12 with NumPy, pandas, Matplotlib, Seaborn and scikit-learn. Random seeds are fixed (`random_state=42`) for the split, the forest, AdaBoost, Gradient Boosting, MLP and the cross-validation folds, so a rerun gives the same numbers.
+- **Split rule (exact):** stratified 70/30 split, `random_state=42`; train 1,029 rows, test 441 rows. Before the split, drop the constant columns EmployeeCount, EmployeeNumber, Over18 and StandardHours; rows after cleaning 1,470.
+- **Expected outputs:** Logistic Regression test accuracy 0.8798 with CV 0.8824; MLP test 0.8526; leavers caught 30 of 71; final demo 2/3 CORRECT.
+- **Figures:** the notebook was executed with the Matplotlib Agg backend, so its `plt.show()` calls stored no image outputs. The four figures in `figures/` were therefore plotted afterwards from the notebook's stored numeric outputs and `results_summary.csv` (test accuracy by model from the six test scores; confusion matrix from the stored [[358, 12], [41, 30]]; feature importances from the stored Random Forest values; attrition rate by years-at-company band from the stored band values). No number in any figure differs from the stored outputs.
